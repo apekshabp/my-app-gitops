@@ -1,0 +1,14 @@
+apiVersion: v2
+name: sample-app
+description: Sample web application for Amazon EKS, exposed through an ALB managed by the AWS Load Balancer Controller
+type: application
+version: 1.0.0          # chart version - bump on every template change (SemVer)
+appVersion: "1.0.0"     # default image tag when .Values.image.tag is empty
+kubeVersion: ">=1.30.0-0"
+keywords: [eks, alb, gitops, argocd]
+home: https://github.com/example-org/sample-app-gitops
+maintainers:
+  - name: platform-engineering
+    email: platform-engineering@example.com
+annotations:
+  artifacthub.io/license: Apache-2.0

@@ -1,0 +1,61 @@
+{{- if .Values.ingress.enabled -}}
+{{- $ing := .Values.ingress -}}
+{{- $tls := ne $ing.certificateArn "" -}}
+{{- $lbAttrs := list (printf "idle_timeout.timeout_seconds=%v" $ing.idleTimeoutSeconds) (printf "deletion_protection.enabled=%t" $ing.deletionProtection) -}}
+{{- $tags := list -}}
+{{- range $k, $v := $ing.tags }}{{- $tags = append $tags (printf "%s=%s" $k $v) -}}{{- end }}
+# AWS Load Balancer Controller Ingress
+# Docs: https://kubernetes-sigs.github.io/aws-load-balancer-controller/latest/guide/ingress/annotations/
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "sample-app.fullname" . }}
+  labels:
+    {{- include "sample-app.labels" . | nindent 4 }}
+  annotations:
+    alb.ingress.kubernetes.io/scheme: {{ $ing.scheme }}
+    alb.ingress.kubernetes.io/target-type: {{ $ing.targetType }}
+    alb.ingress.kubernetes.io/healthcheck-path: {{ $ing.healthcheckPath }}
+    alb.ingress.kubernetes.io/success-codes: {{ $ing.successCodes | quote }}
+    alb.ingress.kubernetes.io/load-balancer-attributes: {{ join "," $lbAttrs }}
+    alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds={{ $ing.deregistrationDelaySeconds }}
+    {{- if $tls }}
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/certificate-arn: {{ $ing.certificateArn }}
+    alb.ingress.kubernetes.io/ssl-policy: {{ $ing.sslPolicy }}
+    {{- else }}
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}]'
+    {{- end }}
+    {{- with $ing.groupName }}
+    alb.ingress.kubernetes.io/group.name: {{ . }}
+    alb.ingress.kubernetes.io/group.order: {{ $ing.groupOrder | quote }}
+    {{- end }}
+    {{- with $ing.inboundCidrs }}
+    alb.ingress.kubernetes.io/inbound-cidrs: {{ . | quote }}
+    {{- end }}
+    {{- with $ing.wafv2AclArn }}
+    alb.ingress.kubernetes.io/wafv2-acl-arn: {{ . }}
+    {{- end }}
+    {{- if $tags }}
+    alb.ingress.kubernetes.io/tags: {{ join "," $tags | quote }}
+    {{- end }}
+    {{- with $ing.extraAnnotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  ingressClassName: {{ $ing.className }}
+  rules:
+    - {{- with $ing.host }}
+      host: {{ . | quote }}
+      {{- end }}
+      http:
+        paths:
+          - path: {{ $ing.path }}
+            pathType: {{ $ing.pathType }}
+            backend:
+              service:
+                name: {{ include "sample-app.fullname" . }}
+                port:
+                  name: http
+{{- end }}

@@ -1,0 +1,48 @@
+# Argo CD Application - synced by the root app "root-production" created in package 02
+# Docs: https://argo-cd.readthedocs.io/en/stable/user-guide/helm/
+#       https://argo-cd.readthedocs.io/en/stable/user-guide/sync-options/
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: sample-app
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: sample-app
+    environment: production
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: applications
+  source:
+    repoURL: https://github.com/example-org/sample-app-gitops.git
+    targetRevision: main
+    path: charts/sample-app
+    helm:
+      releaseName: sample-app
+      valueFiles:
+        - values.yaml
+        - ../../environments/production/values.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: sample-app
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - PruneLast=true
+      - ServerSideApply=true
+    managedNamespaceMetadata:
+      labels:
+        # AWS LB Controller injects pod readiness gates -> zero-downtime rollouts behind the ALB
+        elbv2.k8s.aws/pod-readiness-gate-inject: enabled
+        pod-security.kubernetes.io/enforce: restricted
+        environment: production
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+  revisionHistoryLimit: 10

@@ -1,0 +1,14 @@
+{{ .Chart.Name }} {{ include "sample-app.imageTag" . }} deployed to namespace {{ .Release.Namespace }}.
+
+{{- if .Values.ingress.enabled }}
+The AWS Load Balancer Controller is provisioning an ALB (1-3 minutes). Get its address with:
+
+  kubectl -n {{ .Release.Namespace }} get ingress {{ include "sample-app.fullname" . }} \
+    -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'
+
+{{- if .Values.ingress.host }}
+Create a Route 53 alias (or use ExternalDNS) for {{ .Values.ingress.host }} pointing to that hostname.
+{{- end }}
+{{- else }}
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "sample-app.fullname" . }} 8080:{{ .Values.service.port }}
+{{- end }}

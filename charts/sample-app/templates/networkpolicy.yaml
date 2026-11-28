@@ -1,0 +1,24 @@
+{{- if .Values.networkPolicy.enabled }}
+# Enforced by the VPC CNI network policy agent (enableNetworkPolicy=true in package 02)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "sample-app.fullname" . }}
+  labels:
+    {{- include "sample-app.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "sample-app.selectorLabels" . | nindent 6 }}
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        {{- range .Values.networkPolicy.allowedIngressCidrs }}
+        - ipBlock:
+            cidr: {{ . }}
+        {{- end }}
+        - namespaceSelector: {}
+      ports:
+        - port: {{ .Values.containerPort }}
+          protocol: TCP
+{{- end }}

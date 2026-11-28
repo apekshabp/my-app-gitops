@@ -1,0 +1,131 @@
+# Default values for sample-app. Environment overrides live in environments/<env>/values.yaml
+# and are layered on top by Argo CD (see argocd/<env>/sample-app.yaml).
+
+replicaCount: 2               # ignored when autoscaling.enabled=true
+
+image:
+  repository: 111111111111.dkr.ecr.ap-southeast-2.amazonaws.com/sample-app
+  tag: ""                     # set by Jenkins in environments/<env>/values.yaml
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []          # not needed for ECR (node role has pull permission)
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  automountServiceAccountToken: false
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+
+# Application configuration rendered into a ConfigMap and injected as env vars
+config:
+  APP_NAME: sample-app
+  APP_ENV: dev
+  LOG_LEVEL: info
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+containerPort: 8080
+
+service:
+  type: ClusterIP
+  port: 80
+
+# ---------------------------------------------------------------------------
+# Ingress -> AWS Load Balancer Controller -> Application Load Balancer
+# Annotation reference: https://kubernetes-sigs.github.io/aws-load-balancer-controller/latest/guide/ingress/annotations/
+# ---------------------------------------------------------------------------
+ingress:
+  enabled: true
+  className: alb
+  host: ""                    # e.g. app.example.com (empty = match any host)
+  path: /
+  pathType: Prefix
+  scheme: internet-facing     # or internal
+  targetType: ip              # route straight to pod IPs
+  certificateArn: ""          # ACM ARN -> enables HTTPS:443 + HTTP->HTTPS redirect
+  sslPolicy: ELBSecurityPolicy-TLS13-1-2-2021-06
+  groupName: ""               # share one ALB across Ingresses (IngressGroup)
+  groupOrder: 0
+  healthcheckPath: /readyz
+  successCodes: "200"
+  inboundCidrs: ""            # e.g. "10.0.0.0/8,203.0.113.0/24"
+  wafv2AclArn: ""
+  deletionProtection: false
+  idleTimeoutSeconds: 60
+  deregistrationDelaySeconds: 30
+  tags: {}                    # extra ALB tags (Environment, CostCenter ...)
+  extraAnnotations: {}
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    memory: 256Mi
+
+livenessProbe:
+  httpGet:
+    path: /healthz
+    port: http
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  failureThreshold: 3
+
+readinessProbe:
+  httpGet:
+    path: /readyz
+    port: http
+  periodSeconds: 5
+  failureThreshold: 3
+
+startupProbe:
+  httpGet:
+    path: /healthz
+    port: http
+  periodSeconds: 2
+  failureThreshold: 30
+
+# Let the ALB finish deregistering the target before the pod stops
+preStopSleepSeconds: 15
+terminationGracePeriodSeconds: 45
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+topologySpread:
+  enabled: true               # spread across AZs and nodes
+
+networkPolicy:
+  enabled: true
+  # ALB (target-type ip) and kubelet probes originate inside the VPC
+  allowedIngressCidrs:
+    - 10.0.0.0/8
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
