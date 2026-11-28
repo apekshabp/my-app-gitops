@@ -14,7 +14,7 @@ metadata:
 spec:
   project: applications
   source:
-    repoURL: https://github.com/example-org/sample-app-gitops.git
+    repoURL: https://github.com/apekshabp/my-app-gitops.git
     targetRevision: main
     path: charts/sample-app
     helm:
